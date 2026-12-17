@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div>
+      <h1 class="text-lg font-semibold text-slate-900 tracking-tight">Reports &amp; Exports</h1>
+      <p class="text-xs text-slate-500 mt-0.5">
+        Executive summaries and CSV exports · Generated at
+        <span class="font-mono-tech text-slate-700" data-utc-ts="{{ summary.generated_at }}">{{ summary.generated_at }}</span>
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="{{ url_for('main.export_report', report_type='inventory') }}"
+         class="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium">
+        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+        Export Inventory CSV
+      </a>
+      <a href="{{ url_for('main.export_report', report_type='recommendations') }}"
+         class="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium">
+        <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
+        Export Recommendations CSV
+      </a>
+    </div>
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <!-- Resource Inventory Summary -->
+    <div class="cg-card p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900">Resource Inventory Summary</h2>
+          <p class="text-xs text-slate-500">Mode: {{ summary.mode|upper }}</p>
+        </div>
+        <span class="text-xl font-semibold font-mono-tech text-slate-900">{{ summary.inventory.total_resources }}</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+        <div>
+          <h3 class="font-semibold text-slate-700 uppercase tracking-wider text-[11px] mb-2">By Resource Type</h3>
+          <div class="space-y-1.5">
+            {% for rtype, count in summary.inventory.by_type %}
+              <div class="flex items-center justify-between">
+                <span class="text-slate-600">{{ rtype }}</span>
+                <span class="font-mono-tech font-medium text-slate-900">{{ count }}</span>
+              </div>
+            {% else %}
+              <p class="text-slate-500">No resources recorded.</p>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div>
+          <h3 class="font-semibold text-slate-700 uppercase tracking-wider text-[11px] mb-2">By AWS Region</h3>
+          <div class="space-y-1.5">
+            {% for reg, count in summary.inventory.by_region %}
+              <div class="flex items-center justify-between">
+                <span class="font-mono-tech text-slate-600">{{ reg }}</span>
+                <span class="font-mono-tech font-medium text-slate-900">{{ count }}</span>
+              </div>
+            {% else %}
+              <p class="text-slate-500">No regions recorded.</p>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cost Optimization Summary -->
+    <div class="cg-card p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900">Cost Optimization Summary</h2>
+          <p class="text-xs text-slate-500">Savings &amp; remediation posture</p>
+        </div>
+        <span class="text-xl font-semibold font-mono-tech text-[#16A34A]">
+          ${{ "{:,.2f}".format(summary.optimization.reliable_monthly_savings) }}/mo
+        </span>
+      </div>
+
+      <div class="space-y-2.5 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-600">Open Optimization Findings</span>
+          <span class="font-mono-tech font-medium text-slate-900">{{ summary.optimization.open_recommendations }}</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-600">High Priority Findings</span>
+          <span class="font-mono-tech font-medium text-[#DC2626]">{{ summary.optimization.by_priority.High }}</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-600">Medium Priority Findings</span>
+          <span class="font-mono-tech font-medium text-[#D97706]">{{ summary.optimization.by_priority.Medium }}</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-600">Low Priority Findings</span>
+          <span class="font-mono-tech font-medium text-[#0284C7]">{{ summary.optimization.by_priority.Low }}</span>
+        </div>
+
+        {% if summary.cost %}
+          <div class="pt-3 border-t border-slate-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-600">MTD Spend ({{ 'Simulated' if summary.cost.is_demo else 'Actual' }})</span>
+              <span class="font-mono-tech font-semibold text-slate-900">${{ "{:,.2f}".format(summary.cost.month_to_date_actual) }}</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-600">Previous Month Spend</span>
+              <span class="font-mono-tech text-slate-800">${{ "{:,.2f}".format(summary.cost.previous_month_actual) }}</span>
+            </div>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

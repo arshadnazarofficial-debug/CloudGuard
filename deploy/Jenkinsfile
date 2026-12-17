@@ -1,0 +1,98 @@
+pipeline {
+  agent any
+
+  environment {
+    IMAGE_NAME    = 'cloudguard'
+    IMAGE_TAG     = "${env.BUILD_NUMBER}"
+    CONTAINER     = 'cloudguard-app'
+    HEALTH_URL    = 'http://127.0.0.1:5000/health'
+    PREV_TAG_FILE = '/tmp/cloudguard_prev_tag'
+  }
+
+  stages {
+    stage('Checkout') {
+      steps {
+        checkout scm
+      }
+    }
+
+    stage('Automated Tests') {
+      steps {
+        sh '''
+          python3 -m venv .venv
+          . .venv/bin/activate
+          pip install --no-cache-dir -r requirements.txt
+          pytest -v
+        '''
+      }
+    }
+
+    stage('Build Docker Image') {
+      steps {
+        sh "docker build -t ${IMAGE_NAME}:${IMAGE_TAG} -t ${IMAGE_NAME}:latest ."
+      }
+    }
+
+    stage('Security Scan') {
+      steps {
+        sh '''
+          if command -v trivy >/dev/null 2>&1; then
+            trivy image --exit-code 1 --severity CRITICAL ${IMAGE_NAME}:${IMAGE_TAG}
+          else
+            echo "Trivy not installed on agent; skipping container CVE scan."
+          fi
+        '''
+      }
+    }
+
+    stage('Deploy & Health Verification') {
+      steps {
+        sh '''
+          PREV_ID=$(docker inspect --format='{{.Config.Image}}' ${CONTAINER} 2>/dev/null || echo "")
+          echo "${PREV_ID}" > ${PREV_TAG_FILE}
+
+          docker stop ${CONTAINER} || true
+          docker rm ${CONTAINER} || true
+
+          docker run -d --name ${CONTAINER} \
+            --restart unless-stopped \
+            -p 127.0.0.1:5000:5000 \
+            --env-file /etc/cloudguard/.env \
+            -v /var/lib/cloudguard:/app/instance \
+            ${IMAGE_NAME}:${IMAGE_TAG}
+
+          for i in 1 2 3 4 5; do
+            if curl -fsS ${HEALTH_URL}; then
+              echo "Health check passed."
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Health check failed."
+          exit 1
+        '''
+      }
+    }
+  }
+
+  post {
+    failure {
+      sh '''
+        if [ -f ${PREV_TAG_FILE} ]; then
+          PREV_IMG=$(cat ${PREV_TAG_FILE})
+          if [ -n "${PREV_IMG}" ]; then
+            echo "Rolling back to ${PREV_IMG}..."
+            docker stop ${CONTAINER} || true
+            docker rm ${CONTAINER} || true
+            docker run -d --name ${CONTAINER} \
+              --restart unless-stopped \
+              -p 127.0.0.1:5000:5000 \
+              --env-file /etc/cloudguard/.env \
+              -v /var/lib/cloudguard:/app/instance \
+              "${PREV_IMG}"
+          fi
+        fi
+      '''
+    }
+  }
+}

@@ -1,0 +1,126 @@
+:root {
+  --cg-primary: #2563EB;
+  --cg-primary-hover: #1D4ED8;
+  --cg-sidebar: #0F172A;
+  --cg-bg: #F8FAFC;
+  --cg-card: #FFFFFF;
+  --cg-text: #0F172A;
+  --cg-muted: #64748B;
+  --cg-border: #E2E8F0;
+  --cg-success: #16A34A;
+  --cg-warning: #D97706;
+  --cg-critical: #DC2626;
+  --cg-info: #0284C7;
+}
+
+html.dark {
+  --cg-bg: #0B1120;
+  --cg-card: #111827;
+  --cg-text: #F1F5F9;
+  --cg-muted: #94A3B8;
+  --cg-border: #1E293B;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--cg-bg);
+  color: var(--cg-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-mono-tech {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.cg-card {
+  background-color: var(--cg-card);
+  border: 1px solid var(--cg-border);
+  border-radius: 0.5rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.cg-border {
+  border-color: var(--cg-border);
+}
+
+.cg-muted {
+  color: var(--cg-muted);
+}
+
+/* Sidebar collapse behavior on desktop */
+@media (min-width: 1024px) {
+  #cg-sidebar.is-collapsed {
+    width: 4.5rem;
+  }
+  #cg-sidebar.is-collapsed .sidebar-label,
+  #cg-sidebar.is-collapsed .sidebar-tagline,
+  #cg-sidebar.is-collapsed .sidebar-footer-text {
+    display: none;
+  }
+  #cg-sidebar.is-collapsed .sidebar-nav-link {
+    justify-content: center;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+}
+
+/* Dark mode overrides for standard surfaces */
+html.dark .bg-white {
+  background-color: #111827 !important;
+}
+html.dark .bg-slate-50 {
+  background-color: #0F172A !important;
+}
+html.dark .bg-slate-100 {
+  background-color: #1E293B !important;
+}
+html.dark .text-slate-900 {
+  color: #F1F5F9 !important;
+}
+html.dark .text-slate-800 {
+  color: #E2E8F0 !important;
+}
+html.dark .text-slate-700 {
+  color: #CBD5E1 !important;
+}
+html.dark .text-slate-600,
+html.dark .text-slate-500 {
+  color: #94A3B8 !important;
+}
+html.dark .border-slate-200,
+html.dark .border-slate-100 {
+  border-color: #1E293B !important;
+}
+html.dark .hover\:bg-slate-50:hover {
+  background-color: #1E293B !important;
+}
+html.dark input,
+html.dark select {
+  background-color: #0F172A !important;
+  color: #F1F5F9 !important;
+  border-color: #334155 !important;
+}
+
+/* Compact Enterprise Table */
+.cg-table th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--cg-muted);
+  border-bottom: 1px solid var(--cg-border);
+}
+
+.cg-table td {
+  border-bottom: 1px solid var(--cg-border);
+}
+
+/* Subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 3px;
+}

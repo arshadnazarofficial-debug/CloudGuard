@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import priority_badge, empty_state %}
+
+{% block content %}
+<div class="space-y-5">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+    <div>
+      <h1 class="text-lg font-semibold text-slate-900 tracking-tight">Optimization Recommendations</h1>
+      <p class="text-xs text-slate-500 mt-0.5">
+        Rule-based cost &amp; waste review candidates. CloudGuard never deletes AWS resources automatically.
+      </p>
+    </div>
+    <a href="{{ url_for('main.export_report', report_type='recommendations') }}"
+       class="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 self-start">
+      <i data-lucide="download" class="w-3.5 h-3.5"></i>
+      Export CSV
+    </a>
+  </div>
+
+  <!-- Summary Strip -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="cg-card p-4">
+      <div class="text-xs text-slate-500">Open Recommendations</div>
+      <div class="mt-1.5 text-xl font-semibold font-mono-tech text-slate-900">{{ open_count }}</div>
+    </div>
+    <div class="cg-card p-4">
+      <div class="text-xs text-slate-500">High Priority Items</div>
+      <div class="mt-1.5 text-xl font-semibold font-mono-tech text-[#DC2626]">{{ high_count }}</div>
+    </div>
+    <div class="cg-card p-4">
+      <div class="text-xs text-slate-500">Reliably Calculable Savings</div>
+      <div class="mt-1.5 text-xl font-semibold font-mono-tech text-[#16A34A]">${{ "{:,.2f}".format(total_reliable_savings) }}/mo</div>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="cg-card p-3.5 flex flex-wrap items-center gap-3">
+    <select id="rec-filter-priority" class="h-8 px-2.5 text-xs bg-white border border-slate-200 rounded-md">
+      <option value="all">All Priorities</option>
+      <option value="High">High</option>
+      <option value="Medium">Medium</option>
+      <option value="Low">Low</option>
+    </select>
+    <select id="rec-filter-status" class="h-8 px-2.5 text-xs bg-white border border-slate-200 rounded-md">
+      <option value="all">All Review Statuses</option>
+      <option value="Open" selected>Open</option>
+      <option value="Reviewed">Reviewed</option>
+      <option value="Dismissed">Dismissed</option>
+    </select>
+    <span class="text-xs text-slate-500 ml-auto">Read-only evaluation · Manual action required in AWS Console</span>
+  </div>
+
+  <!-- Recommendations List -->
+  <div id="rec-list" class="space-y-3">
+    {% if recommendations %}
+      {% for rec in recommendations %}
+      <div class="cg-card p-5 rec-card" data-priority="{{ rec.priority }}" data-status="{{ rec.status }}" data-id="{{ rec.id }}">
+        <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+          <div class="space-y-2 flex-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              {{ priority_badge(rec.priority) }}
+              <span class="text-sm font-semibold text-slate-900">{{ rec.title }}</span>
+              <span class="px-2 py-0.5 rounded text-[11px] font-mono-tech bg-slate-100 text-slate-600">{{ rec.rule_code }}</span>
+              <span class="rec-status-pill px-2 py-0.5 rounded text-[11px] font-medium {{ 'bg-blue-50 text-[#2563EB]' if rec.status == 'Open' else ('bg-emerald-50 text-[#16A34A]' if rec.status == 'Reviewed' else 'bg-slate-100 text-slate-500') }}">
+                {{ rec.status }}
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+              <span><strong>Resource:</strong> {{ rec.resource_name }}</span>
+              <span>·</span>
+              <span><strong>Type:</strong> {{ rec.resource_type }}</span>
+              <span>·</span>
+              <span class="font-mono-tech">{{ rec.resource_id }}</span>
+              <span>·</span>
+              <span class="font-mono-tech">{{ rec.region }}</span>
+            </div>
+
+            <p class="text-xs text-slate-600 leading-relaxed">
+              <strong class="text-slate-800">Reason:</strong> {{ rec.reason }}
+            </p>
+            <p class="text-xs text-slate-700 leading-relaxed bg-slate-50 border border-slate-200 rounded px-3 py-2">
+              <strong>Suggested action:</strong> {{ rec.suggested_action }}
+            </p>
+          </div>
+
+          <div class="flex lg:flex-col items-center lg:items-end justify-between gap-3 flex-shrink-0">
+            <div class="text-left lg:text-right">
+              <div class="text-[11px] text-slate-500">Estimated Savings</div>
+              {% if rec.savings_reliable and rec.estimated_monthly_savings is not none %}
+                <div class="text-base font-semibold font-mono-tech text-[#16A34A]">
+                  ${{ "{:,.2f}".format(rec.estimated_monthly_savings) }}/mo
+                </div>
+                <div class="text-[10px] text-slate-400">Reliably calculable</div>
+              {% else %}
+                <div class="text-xs font-medium text-slate-600 mt-0.5">Pending Review</div>
+                <div class="text-[10px] text-slate-400">Usage/delta dependent</div>
+              {% endif %}
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-rec-action="Reviewed" data-rec-id="{{ rec.id }}"
+                      class="h-7 px-2.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">
+                Mark Reviewed
+              </button>
+              <button type="button" data-rec-action="Dismissed" data-rec-id="{{ rec.id }}"
+                      class="h-7 px-2.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-500">
+                Dismiss
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="cg-card">
+        {{ empty_state('sparkles', 'No optimization recommendations', 'No cost or idle-resource flags detected for the active scope.') }}
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+    const prioSel = document.getElementById("rec-filter-priority");
+    const statusSel = document.getElementById("rec-filter-status");
+    const cards = document.querySelectorAll(".rec-card");
+
+    function filterCards() {
+      const p = prioSel?.value || "all";
+      const s = statusSel?.value || "all";
+      cards.forEach((card) => {
+        const matchP = p === "all" || card.getAttribute("data-priority") === p;
+        const matchS = s === "all" || card.getAttribute("data-status") === s;
+        card.classList.toggle("hidden", !(matchP && matchS));
+      });
+    }
+
+    prioSel?.addEventListener("change", filterCards);
+    statusSel?.addEventListener("change", filterCards);
+    filterCards();
+
+    document.querySelectorAll("[data-rec-action]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-rec-id");
+        const newStatus = btn.getAttribute("data-rec-action");
+        try {
+          const res = await fetch(`/api/recommendations/${id}/status`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+            body: JSON.stringify({ status: newStatus })
+          });
+          if (!res.ok) throw new Error();
+          const card = btn.closest(".rec-card");
+          card.setAttribute("data-status", newStatus);
+          const pill = card.querySelector(".rec-status-pill");
+          if (pill) pill.textContent = newStatus;
+          window.cgToast(`Recommendation marked as ${newStatus}.`, "success");
+          filterCards();
+        } catch (err) {
+          window.cgToast("Could not update recommendation status.", "error");
+        }
+      });
+    });
+  })();
+</script>
+{% endblock %}

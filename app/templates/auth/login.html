@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign in — CloudGuard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #F8FAFC; color: #0F172A; }
+  </style>
+</head>
+<body class="h-full flex items-center justify-center p-4">
+  <div class="w-full max-w-sm">
+    <!-- Brand -->
+    <div class="flex items-center justify-center gap-2.5 mb-6">
+      <div class="w-9 h-9 rounded-md bg-[#2563EB] flex items-center justify-center">
+        <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <path d="M9.5 13.5a2 2 0 0 1-.4-3.95A3 3 0 0 1 14.8 9a2.2 2.2 0 0 1 .7 4.3H9.5z" />
+        </svg>
+      </div>
+      <div>
+        <div class="text-base font-semibold text-[#0F172A] leading-tight">CloudGuard</div>
+        <div class="text-xs text-[#64748B]">Cloud visibility. Smarter spending.</div>
+      </div>
+    </div>
+
+    <div class="bg-white border border-[#E2E8F0] rounded-lg shadow-sm p-6">
+      <div class="mb-5">
+        <h1 class="text-base font-semibold text-[#0F172A]">Sign in to your workspace</h1>
+        <p class="text-xs text-[#64748B] mt-1">AWS resource inventory &amp; cost optimization console</p>
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="mb-4 space-y-2">
+            {% for category, msg in messages %}
+              <div class="px-3 py-2 rounded text-xs font-medium border {{ 'bg-red-50 border-red-200 text-[#DC2626]' if category == 'error' else 'bg-amber-50 border-amber-200 text-[#D97706]' }}">
+                {{ msg }}
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next', '')) }}" class="space-y-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <div>
+          <label for="username" class="block text-xs font-medium text-[#0F172A] mb-1">Username or email</label>
+          <input id="username" name="username" type="text" required autocomplete="username"
+                 class="w-full h-9 px-3 text-sm bg-white border border-[#E2E8F0] rounded-md focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-transparent"
+                 placeholder="admin" />
+        </div>
+
+        <div>
+          <label for="password" class="block text-xs font-medium text-[#0F172A] mb-1">Password</label>
+          <input id="password" name="password" type="password" required autocomplete="current-password"
+                 class="w-full h-9 px-3 text-sm bg-white border border-[#E2E8F0] rounded-md focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-transparent"
+                 placeholder="••••••••" />
+        </div>
+
+        <div class="flex items-center justify-between">
+          <label class="inline-flex items-center gap-2 text-xs text-[#64748B]">
+            <input type="checkbox" name="remember" class="rounded border-[#E2E8F0] text-[#2563EB] focus:ring-[#2563EB]" />
+            Keep me signed in
+          </label>
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded {{ 'bg-amber-50 text-[#D97706] border border-amber-200' if operating_mode == 'demo' else 'bg-emerald-50 text-[#16A34A] border border-emerald-200' }}">
+            {{ 'Demo Mode' if operating_mode == 'demo' else 'Live Mode' }}
+          </span>
+        </div>
+
+        <button type="submit"
+                class="w-full h-9 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-medium transition-colors">
+          Sign in
+        </button>
+      </form>
+
+      {% if operating_mode == 'demo' %}
+      <div class="mt-5 pt-4 border-t border-[#E2E8F0]">
+        <form method="POST" action="{{ url_for('auth.demo_login') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit"
+                  class="w-full h-9 rounded-md bg-slate-100 hover:bg-slate-200 text-[#0F172A] text-xs font-medium border border-[#E2E8F0] transition-colors">
+            Explore Demo Workspace (No AWS Credentials Required)
+          </button>
+        </form>
+        <p class="text-[11px] text-[#64748B] text-center mt-2">
+          Read-only demonstration environment with simulated AWS data.
+        </p>
+      </div>
+      {% endif %}
+    </div>
+
+    <p class="text-center text-[11px] text-[#64748B] mt-4">
+      Protected by server-side session security &amp; read-only IAM policies.
+    </p>
+  </div>
+</body>
+</html>

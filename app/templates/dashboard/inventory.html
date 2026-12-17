@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-4">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+    <div>
+      <h1 class="text-lg font-semibold text-slate-900 tracking-tight">AWS Resource Inventory</h1>
+      <p class="text-xs text-slate-500 mt-0.5">
+        Searchable inventory across EC2, S3, EBS, RDS, Elastic IPs, VPCs, Subnets, Security Groups &amp; Internet Gateways
+      </p>
+    </div>
+    <div class="flex items-center gap-2">
+      <span id="inv-count-badge" class="text-xs font-mono-tech px-2.5 py-1 rounded bg-slate-100 text-slate-700 border border-slate-200">
+        {{ total_count }} resources
+      </span>
+      <a href="{{ url_for('main.export_report', report_type='inventory') }}"
+         class="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">
+        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+        Export CSV
+      </a>
+    </div>
+  </div>
+
+  <!-- Search & Filter Bar -->
+  <div class="cg-card p-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+      <div class="lg:col-span-2 relative">
+        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+        <input id="inv-search" type="text" placeholder="Search name, resource ID, or tag..."
+               class="w-full h-9 pl-9 pr-3 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-[#2563EB]" />
+      </div>
+
+      <select id="inv-filter-service" class="h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-md">
+        <option value="all">All Services</option>
+        {% for s in services %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+      </select>
+
+      <select id="inv-filter-type" class="h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-md">
+        <option value="all">All Resource Types</option>
+        {% for t in resource_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+      </select>
+
+      <select id="inv-filter-region" class="h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-md">
+        <option value="all">All Regions</option>
+        {% for r in regions %}<option value="{{ r }}" {{ 'selected' if initial_region == r else '' }}>{{ r }}</option>{% endfor %}
+      </select>
+
+      <div class="flex gap-2">
+        <select id="inv-filter-status" class="w-full h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-md">
+          <option value="all">All Statuses</option>
+          {% for st in statuses %}<option value="{{ st }}">{{ st }}</option>{% endfor %}
+        </select>
+        <select id="inv-filter-cost" class="w-full h-9 px-2.5 text-xs bg-white border border-slate-200 rounded-md">
+          <option value="all">Cost Class</option>
+          {% for c in classifications %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inventory Table -->
+  <div class="cg-card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse cg-table">
+        <thead class="bg-slate-50">
+          <tr>
+            <th class="px-4 py-3 cursor-pointer select-none" data-sort="resource_name">Resource Name</th>
+            <th class="px-4 py-3 cursor-pointer select-none" data-sort="resource_type">Resource Type</th>
+            <th class="px-4 py-3 cursor-pointer select-none" data-sort="resource_id">Resource ID</th>
+            <th class="px-4 py-3 cursor-pointer select-none" data-sort="region">AWS Region</th>
+            <th class="px-4 py-3 cursor-pointer select-none" data-sort="status">Status</th>
+            <th class="px-4 py-3 cursor-pointer select-none" data-sort="cost_classification">Cost Classification</th>
+            <th class="px-4 py-3">Recommendation</th>
+          </tr>
+        </thead>
+        <tbody id="inv-table-body" class="divide-y divide-slate-200 text-xs"></tbody>
+      </table>
+    </div>
+    <div id="inv-empty-state" class="hidden py-12 px-4 text-center">
+      <p class="text-sm font-medium text-slate-900">No matching resources found</p>
+      <p class="text-xs text-slate-500 mt-1">Try adjusting your search query or filter selections.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Resource Details Slide-Over Drawer -->
+<div id="resource-drawer-backdrop" class="hidden fixed inset-0 bg-slate-900/40 z-40"></div>
+<aside id="resource-drawer" class="fixed inset-y-0 right-0 w-full max-w-md bg-white border-l border-slate-200 shadow-xl z-50 transform translate-x-full transition-transform duration-200 flex flex-col">
+  <div class="h-14 px-5 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
+    <div class="min-w-0">
+      <h2 id="drawer-title" class="text-sm font-semibold text-slate-900 truncate">Resource Details</h2>
+      <p id="drawer-subtitle" class="text-[11px] font-mono-tech text-slate-500 truncate"></p>
+    </div>
+    <button id="drawer-close-btn" type="button" class="p-1.5 rounded-md text-slate-500 hover:bg-slate-100">
+      <i data-lucide="x" class="w-4 h-4"></i>
+    </button>
+  </div>
+  <div id="drawer-body" class="flex-1 overflow-y-auto p-5 space-y-5 text-xs"></div>
+</aside>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.INITIAL_INVENTORY = {{ resources_json|safe }};
+</script>
+<script src="{{ url_for('static', filename='js/inventory.js') }}"></script>
+{% endblock %}

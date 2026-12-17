@@ -1,0 +1,39 @@
+{% macro status_badge(status) %}
+  {% if status == 'Healthy' %}
+    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-[#16A34A] border border-emerald-200">
+      <span class="w-1.5 h-1.5 rounded-full bg-[#16A34A]"></span>{{ status }}
+    </span>
+  {% elif status in ('Attention', 'Warning') %}
+    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-amber-50 text-[#D97706] border border-amber-200">
+      <span class="w-1.5 h-1.5 rounded-full bg-[#D97706]"></span>{{ status }}
+    </span>
+  {% elif status in ('Idle', 'Critical') %}
+    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-red-50 text-[#DC2626] border border-red-200">
+      <span class="w-1.5 h-1.5 rounded-full bg-[#DC2626]"></span>{{ status }}
+    </span>
+  {% else %}
+    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
+      <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>{{ status }}
+    </span>
+  {% endif %}
+{% endmacro %}
+
+{% macro priority_badge(priority) %}
+  {% if priority == 'High' %}
+    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-50 text-[#DC2626] border border-red-200">High</span>
+  {% elif priority == 'Medium' %}
+    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-50 text-[#D97706] border border-amber-200">Medium</span>
+  {% else %}
+    <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-sky-50 text-[#0284C7] border border-sky-200">Low</span>
+  {% endif %}
+{% endmacro %}
+
+{% macro empty_state(icon_name, title, description) %}
+  <div class="py-12 px-4 text-center">
+    <div class="w-10 h-10 mx-auto rounded-md bg-slate-100 text-slate-500 flex items-center justify-center mb-3">
+      <i data-lucide="{{ icon_name }}" class="w-5 h-5"></i>
+    </div>
+    <h3 class="text-sm font-semibold text-slate-900">{{ title }}</h3>
+    <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">{{ description }}</p>
+  </div>
+{% endmacro %}

@@ -1,0 +1,61 @@
+---
+- name: Configure and Deploy CloudGuard on EC2
+  hosts: cloudguard
+  become: true
+  vars:
+    app_image: "cloudguard:latest"
+    container_name: "cloudguard-app"
+    env_file: "/etc/cloudguard/.env"
+
+  tasks:
+    - name: Ensure Docker and Nginx are installed
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - nginx
+          - curl
+        state: present
+        update_cache: true
+
+    - name: Ensure config and data directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0750"
+      loop:
+        - /etc/cloudguard
+        - /var/lib/cloudguard
+
+    - name: Deploy Nginx reverse proxy config
+      ansible.builtin.copy:
+        src: ../nginx/cloudguard.conf
+        dest: /etc/nginx/sites-available/cloudguard.conf
+        mode: "0644"
+
+    - name: Enable Nginx site
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/cloudguard.conf
+        dest: /etc/nginx/sites-enabled/cloudguard.conf
+        state: link
+
+    - name: Reload Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
+
+    - name: Run CloudGuard container
+      ansible.builtin.command: >
+        docker run -d --name {{ container_name }}
+        --restart unless-stopped
+        -p 127.0.0.1:5000:5000
+        --env-file {{ env_file }}
+        -v /var/lib/cloudguard:/app/instance
+        {{ app_image }}
+      changed_when: true
+
+    - name: Verify /health endpoint
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:5000/health"
+        status_code: 200
+      retries: 5
+      delay: 3

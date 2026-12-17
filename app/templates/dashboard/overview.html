@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import status_badge, priority_badge, empty_state %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+    <div>
+      <h1 class="text-lg font-semibold text-slate-900 tracking-tight">Infrastructure Overview</h1>
+      <p class="text-xs text-slate-500 mt-0.5">
+        Centralized visibility across monitored AWS regions and active optimization checks
+        {% if selected_region != 'all' %}
+          — filtered by <span class="font-mono-tech text-slate-700">{{ selected_region }}</span>
+        {% endif %}
+      </p>
+    </div>
+    <a href="{{ url_for('main.inventory') }}" class="inline-flex items-center gap-1.5 text-xs font-medium text-[#2563EB] hover:text-[#1D4ED8]">
+      Explore full inventory <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+    </a>
+  </div>
+
+  <!-- Four Primary Summary Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <!-- Total AWS Resources -->
+    <div class="cg-card p-5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-medium text-slate-500">Total AWS Resources</span>
+        <span class="w-8 h-8 rounded-md bg-blue-50 text-[#2563EB] flex items-center justify-center">
+          <i data-lucide="layers" class="w-4 h-4"></i>
+        </span>
+      </div>
+      <div class="mt-3 text-2xl font-semibold text-slate-900 font-mono-tech">{{ total_resources }}</div>
+      <div class="mt-1 text-xs text-slate-500">Across {{ service_counts|length }} AWS service groups</div>
+    </div>
+
+    <!-- Current Month Spending -->
+    <div class="cg-card p-5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-medium text-slate-500">Current Month Spending</span>
+        <span class="w-8 h-8 rounded-md bg-sky-50 text-[#0284C7] flex items-center justify-center">
+          <i data-lucide="dollar-sign" class="w-4 h-4"></i>
+        </span>
+      </div>
+      {% if cost_data %}
+        <div class="mt-3 text-2xl font-semibold text-slate-900 font-mono-tech">
+          ${{ "{:,.2f}".format(cost_data.month_to_date_actual) }}
+        </div>
+        <div class="mt-1 text-xs text-slate-500">
+          {{ "Simulated MTD" if cost_data.is_demo else "Actual MTD" }}
+          · {{ cost_data.budget_utilization_pct }}% of ${{ "{:,.0f}".format(cost_data.budget_usd) }} budget
+        </div>
+      {% else %}
+        <div class="mt-3 text-lg font-semibold text-slate-500">Unavailable</div>
+        <div class="mt-1 text-xs text-[#D97706]">{{ cost_error or 'Cost Explorer data unavailable' }}</div>
+      {% endif %}
+    </div>
+
+    <!-- Resources Requiring Attention -->
+    <div class="cg-card p-5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-medium text-slate-500">Resources Requiring Attention</span>
+        <span class="w-8 h-8 rounded-md bg-amber-50 text-[#D97706] flex items-center justify-center">
+          <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+        </span>
+      </div>
+      <div class="mt-3 text-2xl font-semibold text-slate-900 font-mono-tech">{{ attention_resources }}</div>
+      <div class="mt-1 text-xs text-slate-500">Idle, unattached, or flagged for review</div>
+    </div>
+
+    <!-- Estimated Potential Savings -->
+    <div class="cg-card p-5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-medium text-slate-500">Estimated Potential Savings</span>
+        <span class="w-8 h-8 rounded-md bg-emerald-50 text-[#16A34A] flex items-center justify-center">
+          <i data-lucide="piggy-bank" class="w-4 h-4"></i>
+        </span>
+      </div>
+      <div class="mt-3 text-2xl font-semibold text-[#16A34A] font-mono-tech">
+        ${{ "{:,.2f}".format(reliable_savings) }}<span class="text-xs font-normal text-slate-500">/mo</span>
+      </div>
+      <div class="mt-1 text-xs text-slate-500">Reliably calculable storage &amp; IP waste</div>
+    </div>
+  </div>
+
+  <!-- Charts Row: Spending Trend + Distribution by Service -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <!-- AWS Spending Trend Line Chart -->
+    <div class="cg-card p-5 lg:col-span-2">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900">AWS Spending Trend</h2>
+          <p class="text-xs text-slate-500">
+            {{ 'Simulated monthly spend vs current month projection' if operating_mode == 'demo' else '6-month Cost Explorer UnblendedCost history' }}
+          </p>
+        </div>
+        <a href="{{ url_for('main.costs') }}" class="text-xs font-medium text-[#2563EB] hover:underline">Cost details</a>
+      </div>
+      {% if cost_data and cost_data.monthly_history %}
+        <div class="h-64">
+          <canvas id="overviewSpendChart"></canvas>
+        </div>
+      {% else %}
+        {{ empty_state('bar-chart-2', 'Billing trend unavailable', cost_error or 'Run synchronization with Cost Explorer permissions to load spending trends.') }}
+      {% endif %}
+    </div>
+
+    <!-- Resource Distribution by Service -->
+    <div class="cg-card p-5">
+      <div class="mb-4">
+        <h2 class="text-sm font-semibold text-slate-900">Resource Distribution by Service</h2>
+        <p class="text-xs text-slate-500">Inventory breakdown across AWS services</p>
+      </div>
+      {% if service_counts %}
+        <div class="h-48 flex items-center justify-center">
+          <canvas id="overviewServiceChart"></canvas>
+        </div>
+        <div class="mt-4 space-y-1.5">
+          {% for svc, cnt in service_counts.items()|sort(attribute='1', reverse=true) %}
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-600 font-medium">{{ svc }}</span>
+              <span class="font-mono-tech text-slate-900">{{ cnt }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        {{ empty_state('pie-chart', 'No resources discovered', 'Refresh inventory to inspect AWS services.') }}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Lower Grid: Resource Status Overview, Recent Activity, Latest Recommendations -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <!-- Resource Status Overview -->
+    <div class="cg-card p-5">
+      <h2 class="text-sm font-semibold text-slate-900 mb-1">Resource Status Overview</h2>
+      <p class="text-xs text-slate-500 mb-4">Operational health classification</p>
+      <div class="space-y-3">
+        {% set total_safe = total_resources if total_resources > 0 else 1 %}
+        {% set status_meta = [
+          ('Healthy', status_counts.get('Healthy', 0), 'bg-[#16A34A]', 'text-[#16A34A]'),
+          ('Attention', status_counts.get('Attention', 0), 'bg-[#D97706]', 'text-[#D97706]'),
+          ('Idle', status_counts.get('Idle', 0), 'bg-[#DC2626]', 'text-[#DC2626]'),
+          ('Stopped', status_counts.get('Stopped', 0), 'bg-slate-400', 'text-slate-600'),
+        ] %}
+        {% for label, count, bar_cls, text_cls in status_meta %}
+          {% set pct = ((count / total_safe) * 100)|round(1) %}
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1">
+              <span class="font-medium text-slate-700">{{ label }}</span>
+              <span class="font-mono-tech {{ text_cls }}">{{ count }} <span class="text-slate-400">({{ pct }}%)</span></span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full {{ bar_cls }} rounded-full" style="width: {{ pct }}%"></div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+
+      <!-- Recent Sync Activity -->
+      <div class="mt-6 pt-4 border-t border-slate-200">
+        <h3 class="text-xs font-semibold text-slate-900 uppercase tracking-wider mb-2.5">Recent Sync Runs</h3>
+        <div class="space-y-2">
+          {% for s in recent_syncs[:3] %}
+            <div class="flex items-center justify-between text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-1.5 h-1.5 rounded-full {{ 'bg-[#16A34A]' if s.status == 'Success' else ('bg-[#D97706]' if s.status == 'Partial' else 'bg-[#DC2626]') }}"></span>
+                <span class="truncate text-slate-600">{{ s.status }} · {{ s.resources_discovered }} resources</span>
+              </div>
+              <span class="text-[11px] text-slate-400 font-mono-tech flex-shrink-0" data-utc-ts="{{ s.completed_at.isoformat() }}">{{ s.completed_at.strftime('%H:%M') }}</span>
+            </div>
+          {% else %}
+            <p class="text-xs text-slate-500">No synchronization history yet.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent Resource Activity -->
+    <div class="cg-card p-5">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900">Recent Resource Activity</h2>
+          <p class="text-xs text-slate-500">Recently provisioned or modified assets</p>
+        </div>
+        <a href="{{ url_for('main.inventory') }}" class="text-xs font-medium text-[#2563EB] hover:underline">All</a>
+      </div>
+      {% if recent_resources %}
+        <div class="divide-y divide-slate-100">
+          {% for r in recent_resources %}
+            <div class="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-medium text-slate-900 truncate">{{ r.resource_name }}</div>
+                <div class="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
+                  <span>{{ r.resource_type }}</span>
+                  <span>·</span>
+                  <span class="font-mono-tech">{{ r.region }}</span>
+                </div>
+              </div>
+              {{ status_badge(r.status) }}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        {{ empty_state('activity', 'No recent resource activity', 'Resources will appear after synchronization.') }}
+      {% endif %}
+    </div>
+
+    <!-- Latest Optimization Recommendations -->
+    <div class="cg-card p-5">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900">Latest Recommendations</h2>
+          <p class="text-xs text-slate-500">Actionable optimization candidates</p>
+        </div>
+        <a href="{{ url_for('main.recommendations') }}" class="text-xs font-medium text-[#2563EB] hover:underline">View all</a>
+      </div>
+      {% if latest_recommendations %}
+        <div class="divide-y divide-slate-100">
+          {% for rec in latest_recommendations %}
+            <div class="py-2.5 first:pt-0 last:pb-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-medium text-slate-900 truncate">{{ rec.title }}</span>
+                {{ priority_badge(rec.priority) }}
+              </div>
+              <div class="flex items-center justify-between mt-1 text-[11px] text-slate-500">
+                <span class="font-mono-tech truncate">{{ rec.resource_name }} · {{ rec.region }}</span>
+                {% if rec.savings_reliable and rec.estimated_monthly_savings is not none %}
+                  <span class="font-mono-tech font-medium text-[#16A34A]">-${{ "{:,.2f}".format(rec.estimated_monthly_savings) }}/mo</span>
+                {% else %}
+                  <span class="text-slate-400">Review savings</span>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        {{ empty_state('check-circle-2', 'No open recommendations', 'All checked resources look healthy.') }}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const costData = {{ (cost_data or {})|tojson }};
+    const serviceCounts = {{ (service_counts or {})|tojson }};
+
+    const spendCtx = document.getElementById("overviewSpendChart");
+    if (spendCtx && costData.monthly_history && costData.monthly_history.length) {
+      const labels = costData.monthly_history.map(m => m.label);
+      const actuals = costData.monthly_history.map(m => m.actual);
+      const estimates = costData.monthly_history.map(m => m.estimated);
+
+      new Chart(spendCtx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: costData.is_demo ? "Simulated Spend (USD)" : "Actual Spend (USD)",
+              data: actuals,
+              borderColor: "#2563EB",
+              backgroundColor: "rgba(37, 99, 235, 0.08)",
+              fill: true,
+              tension: 0.25,
+              borderWidth: 2,
+              pointRadius: 3,
+              pointBackgroundColor: "#2563EB"
+            },
+            {
+              label: "Estimated EOM (USD)",
+              data: estimates,
+              borderColor: "#0284C7",
+              borderDash: [5, 5],
+              pointRadius: 5,
+              pointBackgroundColor: "#0284C7"
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: true, position: "bottom", labels: { boxWidth: 10, font: { size: 11 } } } },
+          scales: {
+            y: {
+              beginAtZero: true,
+              grid: { color: "rgba(148, 163, 184, 0.15)" },
+              ticks: { callback: v => "$" + v, font: { size: 11 } }
+            },
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    const svcCtx = document.getElementById("overviewServiceChart");
+    const svcKeys = Object.keys(serviceCounts);
+    if (svcCtx && svcKeys.length) {
+      new Chart(svcCtx, {
+        type: "doughnut",
+        data: {
+          labels: svcKeys,
+          datasets: [{
+            data: svcKeys.map(k => serviceCounts[k]),
+            backgroundColor: ["#2563EB", "#0284C7", "#0F172A", "#64748B", "#16A34A", "#D97706"],
+            borderWidth: 1
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "66%",
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+  })();
+</script>
+{% endblock %}

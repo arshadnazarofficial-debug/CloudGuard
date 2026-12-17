@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state %}
+
+{% block content %}
+<div class="space-y-5">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+    <div>
+      <h1 class="text-lg font-semibold text-slate-900 tracking-tight">Operational Alerts</h1>
+      <p class="text-xs text-slate-500 mt-0.5">
+        Monitoring spending spikes, budget thresholds, newly detected idle resources, and sync health
+      </p>
+    </div>
+    <div class="flex items-center gap-2">
+      <select id="alert-cat-filter" class="h-8 px-2.5 text-xs bg-white border border-slate-200 rounded-md">
+        <option value="all">All Categories</option>
+        <option value="spending_spike">Spending Increases</option>
+        <option value="budget_threshold">Budget Thresholds</option>
+        <option value="idle_resource">Idle Resources</option>
+        <option value="sync_failure">Sync Failures</option>
+      </select>
+    </div>
+  </div>
+
+  {% if alerts %}
+    <div class="space-y-2.5">
+      {% for alert in alerts %}
+      <div class="cg-card p-4 alert-row {{ 'opacity-65' if alert.is_acknowledged else '' }}" data-category="{{ alert.category }}">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-start gap-3 min-w-0">
+            <div class="w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0 {{ 'bg-red-50 text-[#DC2626]' if alert.severity == 'Critical' else ('bg-amber-50 text-[#D97706]' if alert.severity == 'Warning' else 'bg-sky-50 text-[#0284C7]') }}">
+              <i data-lucide="{{ 'alert-octagon' if alert.severity == 'Critical' else ('alert-triangle' if alert.severity == 'Warning' else 'info') }}" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-semibold text-slate-900">{{ alert.title }}</span>
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded uppercase {{ 'bg-red-50 text-[#DC2626]' if alert.severity == 'Critical' else ('bg-amber-50 text-[#D97706]' if alert.severity == 'Warning' else 'bg-sky-50 text-[#0284C7]') }}">
+                  {{ alert.severity }}
+                </span>
+                <span class="text-[11px] font-mono-tech text-slate-500">{{ alert.category }}</span>
+                {% if alert.region %}
+                  <span class="text-[11px] font-mono-tech text-slate-500">· {{ alert.region }}</span>
+                {% endif %}
+              </div>
+              <p class="text-xs text-slate-600 mt-1">{{ alert.message }}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <button type="button" data-ack-btn data-alert-id="{{ alert.id }}" data-ack="{{ 'false' if alert.is_acknowledged else 'true' }}"
+                    class="h-7 px-3 rounded border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">
+              {{ 'Reopen' if alert.is_acknowledged else 'Acknowledge' }}
+            </button>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="cg-card">
+      {{ empty_state('bell-off', 'No active alerts', 'All monitored thresholds, spending trends, and sync tasks are nominal.') }}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
+    const filter = document.getElementById("alert-cat-filter");
+    filter?.addEventListener("change", () => {
+      const cat = filter.value;
+      document.querySelectorAll(".alert-row").forEach((row) => {
+        row.classList.toggle("hidden", cat !== "all" && row.getAttribute("data-category") !== cat);
+      });
+    });
+
+    document.querySelectorAll("[data-ack-btn]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-alert-id");
+        const ack = btn.getAttribute("data-ack") === "true";
+        try {
+          const res = await fetch(`/api/alerts/${id}/acknowledge`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken },
+            body: JSON.stringify({ acknowledged: ack })
+          });
+          if (!res.ok) throw new Error();
+          window.location.reload();
+        } catch (err) {
+          window.cgToast("Failed to update alert state.", "error");
+        }
+      });
+    });
+  })();
+</script>
+{% endblock %}
