@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # CloudGuard — AWS Resource Inventory & Cost Optimization Platform
 
 **Tagline:** Cloud visibility. Smarter spending.
@@ -83,3 +84,6 @@ Infrastructure provisioning, server configuration, and CI/CD deployment are sepa
 - `deploy/terraform/` — Provisions the EC2 host (with IMDSv2 enforced), Security Group, and IAM Instance Profile.
 - `deploy/ansible/deploy.yml` — Configures Docker, Nginx reverse proxy (`deploy/nginx/cloudguard.conf`), and health verification.
 - `deploy/Jenkinsfile` — CI/CD pipeline with `pytest`, Docker build, Trivy image scan, deployment, `/health` verification, and automatic rollback on failure.
+=======
+# CloudGuard
+>>>>>>> 0f39800969ef4fd3317bb47d0222fa01e17b072f
